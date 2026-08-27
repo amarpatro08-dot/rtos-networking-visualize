@@ -1,170 +1,108 @@
 @import "tailwindcss";
 
 @theme {
-  /* ---- the maison palette: warm noir, bone, brass ---- */
-  --color-ink: #14110d;
-  --color-coal: #1b1712;
-  --color-umber: #2a2118;
-  --color-seam: #3b3021;
-  --color-bone: #ece3d2;
-  --color-parch: #d8cab2;
-  --color-sand: #b3a284;
-  --color-smoke: #8d8272;
-  --color-ash: #6c6254;
-  --color-brass: #b3874a;
-  --color-brassl: #e0bc7e;
-  --color-oxblood: #6e2b24;
-  --color-olive: #8c8a6b;
+  /* ---- laboratory palette: graphite, machined steel, amber status, phosphor ---- */
+  --color-void: #0b0d12;
+  --color-shell: #12151c;
+  --color-bay: #171b24;
+  --color-plate: #1d222d;
+  --color-seam: #262c39;
+  --color-steel: #9aa4b2;
+  --color-mist: #6b7686;
+  --color-dim: #454d5c;
+  --color-phosphor: #e8edf2;
+  --color-amber: #e8a33d;
+  --color-signal: #45d68b;
+  --color-alert: #e05252;
+  --color-linkblue: #58b7d6;
+  --color-copper: #c07a45;
 
-  --font-display: "Cormorant Garamond", Georgia, serif;
-  --font-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Space Grotesk", "Helvetica Neue", sans-serif;
+  --font-body: "IBM Plex Sans", "Helvetica Neue", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
 
-  --tracking-mega: 0.42em;
-  --tracking-hi: 0.26em;
+  --tracking-data: 0.22em;
+  --tracking-mega: 0.4em;
 }
 
-html {
-  scroll-behavior: smooth;
-}
+html { scroll-behavior: smooth; }
 
 body {
-  background: var(--color-ink);
-  color: var(--color-bone);
+  background: var(--color-void);
+  color: var(--color-phosphor);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   overflow: hidden;
 }
 
-::selection {
-  background: var(--color-brass);
-  color: var(--color-ink);
-}
+::selection { background: var(--color-amber); color: var(--color-void); }
 
-:focus-visible {
-  outline: 1px solid var(--color-brassl);
-  outline-offset: 3px;
-}
+:focus-visible { outline: 1px solid var(--color-amber); outline-offset: 3px; }
 
-/* ---------- film grain + vignette (CSS compositing — no GPU post pass) ---------- */
-.grain-overlay {
-  position: fixed;
-  inset: -120px;
-  z-index: 70;
-  pointer-events: none;
-  opacity: 0.05;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: grain-shift 0.9s steps(3) infinite;
-  mix-blend-mode: overlay;
-}
-@keyframes grain-shift {
-  0% { transform: translate3d(0, 0, 0); }
-  33% { transform: translate3d(-32px, 18px, 0); }
-  66% { transform: translate3d(24px, -26px, 0); }
-  100% { transform: translate3d(0, 0, 0); }
-}
+/* ---------- shared chrome ---------- */
+.hairline { height: 1px; background: var(--color-seam); }
+.rule-amber { height: 1px; background: linear-gradient(90deg, transparent, rgba(232, 163, 61, 0.6), transparent); }
 
-.vignette-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 15;
-  pointer-events: none;
-  background:
-    radial-gradient(120% 92% at 50% 42%, transparent 52%, rgba(10, 8, 5, 0.6) 100%),
-    linear-gradient(rgba(10, 8, 5, 0.4), transparent 14%, transparent 86%, rgba(10, 8, 5, 0.5));
-}
-
-/* ---------- keyframes ---------- */
-@keyframes rise-in {
-  from { opacity: 0; transform: translateY(26px); filter: blur(6px); }
-  to { opacity: 1; transform: translateY(0); filter: blur(0); }
-}
-.rise-in { animation: rise-in 1.1s cubic-bezier(0.19, 1, 0.22, 1) both; }
-
-@keyframes line-grow {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-.line-grow { animation: line-grow 1.4s cubic-bezier(0.19, 1, 0.22, 1) both; transform-origin: left center; }
-
-@keyframes kenburns {
-  from { transform: scale(1.02) translateY(0); }
-  to { transform: scale(1.12) translateY(-1.6%); }
-}
-.kenburns { animation: kenburns 16s cubic-bezier(0.25, 0.1, 0.25, 1) infinite alternate; }
-
-@keyframes kenburns2 {
-  from { transform: scale(1.06) translateX(0); }
-  to { transform: scale(1.14) translateX(-1.4%); }
-}
-.kenburns2 { animation: kenburns2 20s cubic-bezier(0.25, 0.1, 0.25, 1) infinite alternate; }
-
-@keyframes breathe {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
-}
-.breathe { animation: breathe 3.2s ease-in-out infinite; }
-
-@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
-.fade-in { animation: fade-in 0.8s ease both; }
-
-.rule-line {
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(179, 135, 74, 0.55), transparent);
-}
-
-/* ---------- overlay scrolling ---------- */
-.editorial-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: #3b3021 transparent;
-}
-.editorial-scroll::-webkit-scrollbar { width: 4px; }
-.editorial-scroll::-webkit-scrollbar-thumb { background: #3b3021; }
-.editorial-scroll::-webkit-scrollbar-track { background: transparent; }
-
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { scrollbar-width: none; }
-
-/* ---------- image fallback (a plate may fail; the wall never does) ---------- */
-.img-fallback {
-  background:
-    radial-gradient(90% 70% at 50% 28%, rgba(179, 135, 74, 0.12), transparent 65%),
-    linear-gradient(160deg, #1b1712, #14110d 72%);
-}
-
-/* ---------- legacy atmosphere hooks (App / Intro / ProductPanel) ---------- */
 .vignette {
   background:
-    radial-gradient(120% 92% at 50% 42%, transparent 52%, rgba(10, 8, 5, 0.6) 100%),
-    linear-gradient(rgba(10, 8, 5, 0.4), transparent 14%, transparent 86%, rgba(10, 8, 5, 0.5));
+    radial-gradient(120% 92% at 50% 42%, transparent 50%, rgba(4, 5, 8, 0.66) 100%),
+    linear-gradient(rgba(4, 5, 8, 0.42), transparent 14%, transparent 86%, rgba(4, 5, 8, 0.5));
 }
 
 .film-grain {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: grain-shift 0.9s steps(3) infinite;
   mix-blend-mode: overlay;
+  animation: grain-shift 0.9s steps(3) infinite;
+}
+@keyframes grain-shift {
+  0% { transform: translate3d(0, 0, 0); }
+  33% { transform: translate3d(-28px, 16px, 0); }
+  66% { transform: translate3d(22px, -24px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
 }
 
-.hairline {
-  display: block;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(179, 135, 74, 0.7), transparent);
+/* blueprint grid used behind panels */
+.grid-bg {
+  background-image:
+    linear-gradient(rgba(154, 164, 178, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(154, 164, 178, 0.05) 1px, transparent 1px);
+  background-size: 36px 36px;
 }
 
-.dropcap::first-letter {
-  float: left;
-  font-family: var(--font-display);
-  font-style: italic;
-  font-weight: 400;
-  font-size: 3.1em;
-  line-height: 0.82;
-  padding: 0.06em 0.12em 0 0;
-  color: var(--color-brassl);
-}
+/* ---------- motion ---------- */
+@keyframes blink-led { 0%, 54% { opacity: 1; } 55%, 100% { opacity: 0.12; } }
+.led-blink { animation: blink-led 1.1s steps(1) infinite; }
 
-/* custom cursor: yield the native pointer while the editorial one is live */
+@keyframes sweep-x { from { transform: translateX(-100%); } to { transform: translateX(220%); } }
+.sweep { animation: sweep-x 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
+
+@keyframes pulse-soft { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+.pulse-soft { animation: pulse-soft 2.6s ease-in-out infinite; }
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(22px); filter: blur(5px); }
+  to { opacity: 1; transform: translateY(0); filter: blur(0); }
+}
+.rise-in { animation: rise-in 1s cubic-bezier(0.19, 1, 0.22, 1) both; }
+
+@keyframes scan-y { from { top: -8%; } to { top: 108%; } }
+
+/* ---------- scrolling ---------- */
+.editorial-scroll { scrollbar-width: thin; scrollbar-color: #262c39 transparent; }
+.editorial-scroll::-webkit-scrollbar { width: 4px; height: 4px; }
+.editorial-scroll::-webkit-scrollbar-thumb { background: #262c39; }
+.editorial-scroll::-webkit-scrollbar-track { background: transparent; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+/* ---------- custom cursor ---------- */
 @media (pointer: fine) {
-  .has-cursor, .has-cursor * { cursor: none !important; }
+  body.has-cursor, body.has-cursor * { cursor: none !important; }
 }
+
+/* ---------- console caret ---------- */
+@keyframes caret-blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+.caret { animation: caret-blink 1s steps(1) infinite; }
 
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
@@ -174,6 +112,5 @@ body {
     transition-duration: 0.15s !important;
     scroll-behavior: auto !important;
   }
-  .grain-overlay { animation: none; }
-  .kenburns { animation: none; }
+  .film-grain, .sweep, .led-blink { animation: none; }
 }

@@ -1,34 +1,39 @@
-/* Shared art-direction palette for every mesh in the house. */
+/* Art-directed material palette for the whole laboratory.
+   Graphite + machined steel + copper traces; amber/green/red exist
+   only as small emissive status elements, never as washes. */
 
 export const PAL = {
-  ink: "#14100c",
-  wall: "#2b221a",
-  wallDeep: "#231b14",
-  stone: "#6b5b48",
-  stoneDark: "#4a3d2f",
-  plaster: "#8f7f68",
-  bone: "#e0d5bf",
-  fabric: "#cfc2ab",
-  wood: "#3a2b1e",
-  brass: "#b3874a",
-  brassSoft: "#8f6c3c",
-  floor: "#191310",
+  void: "#0b0d12",
+  wall: "#171b24",
+  wallDeep: "#12151c",
+  plate: "#1d222d",
+  steel: "#9aa4b2",
+  steelDark: "#5c6675",
+  aluminum: "#c6ccd6",
+  pcb: "#14231d",        // dark green-black laminate
+  copper: "#c07a45",
+  chip: "#101318",
+  phosphor: "#e8edf2",
+  amber: "#e8a33d",
+  signal: "#45d68b",
+  alert: "#e05252",
+  linkblue: "#58b7d6",
+  floor: "#0e1117",
 };
 
 export const mat = {
-  wall: { color: PAL.wall, roughness: 0.96, metalness: 0 },
+  wall: { color: PAL.wall, roughness: 0.95, metalness: 0.02 },
   wallDeep: { color: PAL.wallDeep, roughness: 1, metalness: 0 },
-  stone: { color: PAL.stone, roughness: 0.85, metalness: 0 },
-  stoneDark: { color: PAL.stoneDark, roughness: 0.9, metalness: 0 },
-  plaster: { color: PAL.plaster, roughness: 1, metalness: 0 },
-  fabric: { color: PAL.fabric, roughness: 1, metalness: 0 },
-  wood: { color: PAL.wood, roughness: 0.7, metalness: 0.05 },
-  brass: { color: PAL.brass, roughness: 0.28, metalness: 1 },
-  brassSoft: { color: PAL.brassSoft, roughness: 0.45, metalness: 0.9 },
-  bone: { color: PAL.bone, roughness: 0.9, metalness: 0 },
+  plate: { color: PAL.plate, roughness: 0.85, metalness: 0.12 },
+  steel: { color: PAL.steelDark, roughness: 0.42, metalness: 0.85 },
+  aluminum: { color: PAL.aluminum, roughness: 0.3, metalness: 0.9 },
+  pcb: { color: PAL.pcb, roughness: 0.6, metalness: 0.15 },
+  copper: { color: PAL.copper, roughness: 0.35, metalness: 1 },
+  chip: { color: PAL.chip, roughness: 0.35, metalness: 0.25 },
+  phosphor: { color: PAL.phosphor, roughness: 0.9, metalness: 0 },
+  rubber: { color: "#14161c", roughness: 1, metalness: 0 },
 };
 
-/** High-gloss lacquer for the product sculptures. */
-export const lacquer = (color: string) => ({ color, roughness: 0.2, metalness: 0.08 });
-export const suede = (color: string) => ({ color, roughness: 1, metalness: 0 });
-export const silk = (color: string) => ({ color, roughness: 0.45, metalness: 0.05, sheen: 0.6 });
+export const emissive = (color: string, intensity = 1) => ({
+  color, emissive: color, emissiveIntensity: intensity, roughness: 0.6, metalness: 0,
+});

@@ -1,12 +1,13 @@
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import * as THREE from "three";
-import { mat, PAL } from "./materials";
-import { BAY, HALF_W, ROOM_COUNT } from "../data/rooms";
-import { Arch } from "./Objects";
+import { useFrame } from "@react-three/fiber";
+import { mat, PAL, emissive } from "./materials";
+import { BAY, HALF_W, ZONE_COUNT } from "../data/zones";
+import { LAYERS } from "../data/content";
 import { useExperience } from "../store/experience";
-import type { Vec3 } from "../data/products";
+import type { Vec3 } from "../data/subsystems";
 
-/** One bay of the enfilade: side walls, stone skirting, warm cove line. */
+/** One bay of the lab enfilade: side walls, steel skirting, ceiling light strip. */
 export function Bay({ i, children }: { i: number; children?: ReactNode }) {
   const zc = -i * BAY;
   return (
@@ -19,12 +20,20 @@ export function Bay({ i, children }: { i: number; children?: ReactNode }) {
           </mesh>
           <mesh position={[s * (HALF_W - 0.02), 0.09, zc]}>
             <boxGeometry args={[0.07, 0.18, BAY]} />
-            <meshStandardMaterial {...mat.stoneDark} />
+            <meshStandardMaterial {...mat.steel} />
           </mesh>
-          <mesh position={[s * (HALF_W - 0.05), 3.86, zc]}>
-            <boxGeometry args={[0.14, 0.028, BAY - 0.5]} />
-            <meshStandardMaterial color="#e8b06a" emissive="#e8b06a" emissiveIntensity={0.55} roughness={1} />
+          {/* ceiling light strip */}
+          <mesh position={[s * (HALF_W - 0.18), 3.86, zc]}>
+            <boxGeometry args={[0.1, 0.024, BAY - 0.8]} />
+            <meshStandardMaterial {...emissive("#dfe8f2", 0.5)} />
           </mesh>
+          {/* wall panel seams */}
+          {[-0.4, -0.15, 0.1, 0.35].map((k) => (
+            <mesh key={k} position={[s * (HALF_W - 0.005), 2, zc + k * BAY]}>
+              <boxGeometry args={[0.02, 3.6, 0.02]} />
+              <meshStandardMaterial color={PAL.wallDeep} roughness={1} />
+            </mesh>
+          ))}
         </group>
       ))}
       {children}
@@ -32,39 +41,57 @@ export function Bay({ i, children }: { i: number; children?: ReactNode }) {
   );
 }
 
-/** Free-standing stone portals between bays. */
-export function Arches() {
+/** Steel portal frames between zones. */
+export function Portals() {
   return (
     <>
-      {Array.from({ length: ROOM_COUNT - 1 }, (_, i) => (
-        <Arch key={i} z={-(i * BAY) - BAY / 2} />
-      ))}
+      {Array.from({ length: ZONE_COUNT - 1 }, (_, i) => {
+        const z = -(i * BAY) - BAY / 2;
+        return (
+          <group key={i} position={[0, 0, z]}>
+            {[-2.5, 2.5].map((x) => (
+              <mesh key={x} position={[x, 1.7, 0]} castShadow>
+                <boxGeometry args={[0.6, 3.4, 0.6]} />
+                <meshStandardMaterial {...mat.steel} />
+              </mesh>
+            ))}
+            <mesh position={[0, 3.5, 0]}>
+              <boxGeometry args={[5.6, 0.45, 0.6]} />
+              <meshStandardMaterial {...mat.steel} />
+            </mesh>
+            <mesh position={[0, 3.24, 0]}>
+              <boxGeometry args={[5.0, 0.026, 0.12]} />
+              <meshStandardMaterial {...emissive(PAL.amber, 0.4)} />
+            </mesh>
+          </group>
+        );
+      })}
     </>
   );
 }
 
-/** Façade behind the visitor — what the establishing dolly looks past. */
+/** Entrance façade behind the visitor. */
 export function FrontWall() {
   return (
-    <group position={[0, 0, HALF_W * 0 + 4.15]}>
+    <group position={[0, 0, 4.15]}>
       <mesh position={[0, 2.2, 0]} receiveShadow>
         <boxGeometry args={[12.6, 4.4, 0.3]} />
         <meshStandardMaterial {...mat.wallDeep} />
       </mesh>
       <mesh position={[0, 1.25, 0.17]}>
-        <boxGeometry args={[1.5, 2.5, 0.04]} />
-        <meshStandardMaterial {...mat.wood} />
+        <boxGeometry args={[1.6, 2.5, 0.05]} />
+        <meshStandardMaterial {...mat.steel} />
       </mesh>
-      <mesh position={[0.55, 1.25, 0.2]}>
+      <mesh position={[0.6, 1.25, 0.21]}>
         <sphereGeometry args={[0.03, 10, 10]} />
-        <meshStandardMaterial {...mat.brass} />
+        <meshStandardMaterial {...mat.copper} />
       </mesh>
     </group>
   );
 }
 
-/** Warm key spot aimed at a product plinth; shadows only on HIGH quality. */
-export function ProductSpot({ target, intensity = 95, angle = 0.5 }: { target: Vec3; intensity?: number; angle?: number }) {
+/** Warm key spot aimed at an inspected object; shadows only on HIGH. */
+export function ProductSpot({ target, intensity = 90, angle = 0.5 }: { target: Vec3; intensity?: number; angle?: number }) {
   const quality = useExperience((s) => s.quality);
   const t = useMemo(() => {
     const o = new THREE.Object3D();
@@ -75,14 +102,14 @@ export function ProductSpot({ target, intensity = 95, angle = 0.5 }: { target: V
     <group>
       <primitive object={t} />
       <spotLight
-        position={[target[0] + 0.75, 3.5, target[2] + 1.05]}
+        position={[target[0] + 0.7, 3.5, target[2] + 1.0]}
         target={t}
         angle={angle}
-        penumbra={0.75}
+        penumbra={0.7}
         intensity={intensity}
         distance={9}
         decay={1.6}
-        color="#ffc98a"
+        color="#ffd9a8"
         castShadow={quality === "high"}
         shadow-mapSize={[512, 512]}
         shadow-bias={-0.0004}
@@ -91,36 +118,44 @@ export function ProductSpot({ target, intensity = 95, angle = 0.5 }: { target: V
   );
 }
 
-/** Fake volumetric shaft — additive plane, depth-write off. */
-export function LightShaft({ position, rotation, w = 2.6, h = 3.4, opacity = 0.05 }: {
+/** Fake volumetric shaft — additive plane, no depth write. */
+export function LightShaft({ position, rotation, w = 2.6, h = 3.4, opacity = 0.045 }: {
   position: [number, number, number]; rotation: [number, number, number]; w?: number; h?: number; opacity?: number;
 }) {
   return (
     <mesh position={position} rotation={rotation} raycast={() => null}>
       <planeGeometry args={[w, h]} />
-      <meshBasicMaterial
-        color="#ffbe78"
-        transparent
-        opacity={opacity}
-        blending={THREE.AdditiveBlending}
-        depthWrite={false}
-        side={THREE.DoubleSide}
-        toneMapped={false}
-      />
+      <meshBasicMaterial color="#cfe0f2" transparent opacity={opacity} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
     </mesh>
   );
 }
 
-/** Glowing window behind a curtain. */
-export function WindowGlow({ position, rotation, w = 2.2, h = 2.6 }: {
-  position: [number, number, number]; rotation: [number, number, number]; w?: number; h?: number;
-}) {
+/** Highlight wash for a zone when the architecture overlay hovers its layer. */
+export function ZoneHighlight({ zone, color = PAL.amber }: { zone: number; color?: string }) {
+  const ref = useRefMaterial();
+  useExperienceFrame((hovered) => {
+    // layer → zone mapping lives in LAYERS data; the overlay sets hoveredLayer
+    const m = ref.current;
+    if (!m) return;
+    const target = zoneMatches(hovered, zone) ? 0.16 : 0;
+    m.opacity += (target - m.opacity) * 0.12;
+  });
   return (
-    <mesh position={position} rotation={rotation} raycast={() => null}>
-      <planeGeometry args={[w, h]} />
-      <meshBasicMaterial color="#f2cd95" transparent opacity={0.85} toneMapped={false} />
+    <mesh position={[0, 0.03, -zone * BAY]} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+      <planeGeometry args={[HALF_W * 2 - 0.6, BAY - 1]} />
+      <meshBasicMaterial ref={ref} color={color} transparent opacity={0} depthWrite={false} toneMapped={false} />
     </mesh>
   );
 }
 
-export { PAL };
+function useRefMaterial() {
+  return useRef<THREE.MeshBasicMaterial>(null);
+}
+function useExperienceFrame(cb: (hovered: string | null) => void) {
+  useFrame(() => cb(useExperience.getState().hoveredLayer));
+}
+function zoneMatches(layerId: string | null, zone: number): boolean {
+  if (!layerId) return false;
+  const layer = LAYERS.find((l) => l.id === layerId);
+  return layer?.zone === zone;
+}

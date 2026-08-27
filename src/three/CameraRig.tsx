@@ -3,24 +3,24 @@ import { useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import gsap from "gsap";
 import { useExperience } from "../store/experience";
-import { ROOMS } from "../data/rooms";
-import { productById } from "../data/products";
+import { ZONES } from "../data/zones";
+import { subsystemById } from "../data/subsystems";
 
 /**
- * Cinematic camera: one proxy position + one proxy look-at, tweened
- * by GSAP. Every room anchor and every product has its own frame.
- * Pointer adds a whisper of parallax; reduced motion collapses it.
+ * Cinematic camera: one proxy position + one proxy look-at, tweened by GSAP.
+ * Every zone anchor and every subsystem has its own frame. Pointer adds a
+ * whisper of parallax; reduced motion collapses dollies to cuts.
  */
 export function CameraRig() {
   const camera = useThree((s) => s.camera);
   const phase = useExperience((s) => s.phase);
-  const currentRoom = useExperience((s) => s.currentRoom);
+  const currentZone = useExperience((s) => s.currentZone);
   const focusId = useExperience((s) => s.focusId);
   const reduced = useExperience((s) => s.reducedMotion);
   const overlay = useExperience((s) => s.overlay);
 
-  const pos = useRef(new THREE.Vector3(0, 2.6, 13));
-  const look = useRef(new THREE.Vector3(0, 1.55, 0));
+  const pos = useRef(new THREE.Vector3(0, 2.7, 14));
+  const look = useRef(new THREE.Vector3(0, 1.5, 0));
   const tmp = useRef(new THREE.Vector3());
   const pointer = useRef({ x: 0, y: 0 });
   const entered = useRef(false);
@@ -41,15 +41,15 @@ export function CameraRig() {
     let dur: number;
 
     if (focusId) {
-      const prod = productById(focusId);
-      p = new THREE.Vector3(...prod.camera.pos);
-      l = new THREE.Vector3(...prod.camera.target);
-      dur = 2.1;
+      const sub = subsystemById(focusId);
+      p = new THREE.Vector3(...sub.camera.pos);
+      l = new THREE.Vector3(...sub.camera.target);
+      dur = 1.9;
     } else {
-      const anchor = ROOMS[currentRoom].anchor;
+      const anchor = ZONES[currentZone].anchor;
       p = new THREE.Vector3(...anchor.pos);
       l = new THREE.Vector3(...anchor.target);
-      dur = entered.current ? 2.5 : 4.4; // establishing dolly on first entry
+      dur = entered.current ? 2.4 : 4.6; // establishing dolly on first entry
     }
     entered.current = true;
     if (reduced) dur = 0.25;
@@ -60,18 +60,17 @@ export function CameraRig() {
       gsap.to(look.current, { x: l.x, y: l.y, z: l.z, duration: dur, ease }),
     ];
     return () => tweens.forEach((t) => t.kill());
-  }, [phase, currentRoom, focusId, reduced]);
+  }, [phase, currentZone, focusId, reduced]);
 
   useFrame(({ clock }) => {
     camera.position.copy(pos.current);
     if (!reduced) {
-      // breathing + pointer parallax — never while a panel owns the frame
-      const k = focusId || overlay ? 0.12 : 0.4;
-      camera.position.x += Math.sin(clock.elapsedTime * 0.5) * 0.012;
-      camera.position.y += Math.sin(clock.elapsedTime * 0.36) * 0.01;
+      const k = focusId || overlay ? 0.1 : 0.35;
+      camera.position.x += Math.sin(clock.elapsedTime * 0.5) * 0.01;
+      camera.position.y += Math.sin(clock.elapsedTime * 0.36) * 0.008;
       tmp.current.set(
         look.current.x + pointer.current.x * k,
-        look.current.y - pointer.current.y * k * 0.55,
+        look.current.y - pointer.current.y * k * 0.5,
         look.current.z,
       );
     } else {

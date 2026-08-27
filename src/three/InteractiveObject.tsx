@@ -4,47 +4,50 @@ import * as THREE from "three";
 import { useExperience } from "../store/experience";
 import { PAL } from "./materials";
 import { Plinth } from "./Objects";
-import type { Product } from "../data/products";
+import { ambience } from "../lib/audio";
+import type { Subsystem } from "../data/subsystems";
 
 /**
- * A discoverable object: sculpture on a plinth + a quiet floating
- * marker. Hover → object leans in, marker brightens, cursor labels.
- * Click → camera focus + product panel. No visible buttons.
+ * An inspectable object: sculpture on a plinth + a quiet reticle marker.
+ * Hover → object leans in, reticle brightens, cursor labels the subsystem.
+ * Click → camera focus + subsystem panel. No visible buttons anywhere.
  */
 export function InteractiveObject({
-  product,
+  sub,
   children,
   plinth = { h: 0.95, r: 0.34, block: false },
+  noPlinth = false,
   markerY = 2.0,
 }: {
-  product: Product;
+  sub: Subsystem;
   children: ReactNode;
   plinth?: { h: number; r: number; block?: boolean };
+  noPlinth?: boolean;
   markerY?: number;
 }) {
   const group = useRef<THREE.Group>(null);
   const marker = useRef<THREE.Group>(null);
   const ring = useRef<THREE.Mesh>(null);
+  const ring2 = useRef<THREE.Mesh>(null);
   const gem = useRef<THREE.Mesh>(null);
   const [hovered, setHovered] = useState(false);
   const focus = useExperience((s) => s.focus);
   const setHoveredLabel = useExperience((s) => s.setHovered);
-  const focused = useExperience((s) => s.focusId === product.id);
+  const focused = useExperience((s) => s.focusId === sub.id);
 
   const onOver = (e: ThreeEvent<PointerEvent>) => {
     e.stopPropagation();
     setHovered(true);
-    setHoveredLabel(`${product.no} — ${product.name}`);
-    document.body.style.cursor = "pointer";
+    setHoveredLabel(`${sub.code} — ${sub.name}`);
+    ambience.tick();
   };
   const onOut = () => {
     setHovered(false);
     setHoveredLabel(null);
-    document.body.style.cursor = "";
   };
   const onClick = (e: ThreeEvent<MouseEvent>) => {
     e.stopPropagation();
-    focus(product.id);
+    focus(sub.id);
   };
 
   useFrame(({ clock }, dt) => {
@@ -55,38 +58,38 @@ export function InteractiveObject({
       group.current.scale.setScalar(s);
     }
     if (marker.current) {
-      marker.current.position.y = markerY + Math.sin(t * 1.3 + product.room) * 0.055;
-      marker.current.rotation.y += dt * 0.7;
+      marker.current.position.y = markerY + Math.sin(t * 1.2 + sub.zone) * 0.05;
+      marker.current.rotation.y += dt * 0.5;
     }
+    if (ring2.current) ring2.current.rotation.z -= dt * 0.9;
     if (gem.current) gem.current.rotation.y -= dt * 1.6;
     if (ring.current) {
-      const rs = hovered ? 1.35 : 1;
+      const rs = hovered ? 1.4 : 1;
       ring.current.scale.x += (rs - ring.current.scale.x) * Math.min(1, dt * 10);
       ring.current.scale.y = ring.current.scale.x;
     }
   });
 
   return (
-    <group
-      position={product.position}
-      onPointerOver={onOver}
-      onPointerOut={onOut}
-      onClick={onClick}
-    >
+    <group position={sub.position} onPointerOver={onOver} onPointerOut={onOut} onClick={onClick}>
       <group ref={group}>
-        <Plinth h={plinth.h} r={plinth.r} block={plinth.block} />
-        <group position={[0, plinth.h + 0.024, 0]}>{children}</group>
+        {!noPlinth && <Plinth h={plinth.h} r={plinth.r} block={plinth.block} />}
+        <group position={[0, noPlinth ? 0 : plinth.h + 0.024, 0]}>{children}</group>
       </group>
 
-      {/* quiet marker — octahedron in a slow ring */}
+      {/* engineering reticle — two counter-rotating rings + node */}
       <group ref={marker} position={[0, markerY, 0]}>
         <mesh ref={ring} rotation={[Math.PI / 2, 0, 0]}>
-          <torusGeometry args={[0.11, 0.006, 8, 40]} />
-          <meshBasicMaterial color={hovered ? PAL.brass : "#6a5a42"} transparent opacity={hovered ? 1 : 0.55} toneMapped={false} />
+          <torusGeometry args={[0.12, 0.005, 8, 40]} />
+          <meshBasicMaterial color={hovered ? PAL.amber : "#5c6675"} transparent opacity={hovered ? 1 : 0.5} toneMapped={false} />
+        </mesh>
+        <mesh ref={ring2} rotation={[Math.PI / 2, 0, Math.PI / 4]}>
+          <torusGeometry args={[0.085, 0.004, 8, 4, 1]} />
+          <meshBasicMaterial color={hovered ? PAL.amber : "#5c6675"} transparent opacity={hovered ? 0.9 : 0.35} toneMapped={false} />
         </mesh>
         <mesh ref={gem}>
-          <octahedronGeometry args={[0.035, 0]} />
-          <meshBasicMaterial color={hovered ? "#e8c98a" : PAL.brass} transparent opacity={0.95} toneMapped={false} />
+          <octahedronGeometry args={[0.032, 0]} />
+          <meshBasicMaterial color={hovered ? "#ffd9a0" : PAL.amber} transparent opacity={0.95} toneMapped={false} />
         </mesh>
       </group>
     </group>

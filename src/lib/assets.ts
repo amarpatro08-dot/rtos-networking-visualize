@@ -1,98 +1,95 @@
 import * as THREE from "three";
 
 /* ------------------------------------------------------------------ */
-/*  Asset abstraction — every asset path lives HERE and nowhere else.  */
-/*  Swap remote campaign plates for self-hosted files by editing this  */
-/*  table only; components and 3D rooms never see a path.              */
+/*  Asset layer. The laboratory is fully procedural — no binary assets */
+/*  to manage, nothing to 404. This module keeps the single seam where */
+/*  textures/fonts are produced, so a future hardware-capture or       */
+/*  photographed-asset pass plugs in here and nowhere else.            */
 /* ------------------------------------------------------------------ */
 
-const CDN = "https://image.qwenlm.ai/generated-images";
+export type Quality = "high" | "medium" | "low";
 
-export const ASSETS = {
-  /** The five objects of desire — campaign plates, one per product. */
-  products: {
-    "elan-no01": `${CDN}/8d36351b-26f4-4fa9-b58c-c6cb9b72caae/_result.png`, // structured top-handle, espresso
-    "elan-no02": `${CDN}/216419cb-3e80-4023-93b9-6c739ef17d18/_result.png`, // unlined suede slouch, olive
-    "elan-mini": `${CDN}/c0aed856-999c-4a2b-88db-0bd0757b3e8f/_result.png`, // evening pouch, bone
-    "elan-soft": `${CDN}/999d496d-8547-45e0-b105-1f98f6031dfe/_result.png`, // draped nappa, oxblood plate
-    "elan-signature": `${CDN}/008f227e-4051-4849-9f6e-32fd7fc67e23/_result.png`, // archival object, ink + brass
-  } as Record<string, string>,
-
-  /** Editorial stills — hung in the rooms and set into the campaign film. */
-  editorial: {
-    silhouette: `${CDN}/f2df5879-4e7b-4b05-b075-ec2ce7f0dce8/_result.png`, // figure at the window
-    stilllife: `${CDN}/c7265e70-fd6f-463f-bc53-46dfaa8433c8/_result.png`, // hand & clasp, chiaroscuro
-    curtain: `${CDN}/7a021936-3df7-438c-bf4a-890a93bff4e2/_result.png`, // oxblood silk in motion
-    armchair: `${CDN}/29493b10-696d-4a32-94b6-96f76da07d40/_result.png`, // the empty chair, shaft of light
-  },
-};
-
-export const ALL_URLS: string[] = [
-  ...Object.values(ASSETS.products),
-  ...Object.values(ASSETS.editorial),
-];
-
-/* ---------- progressive preload with progress ---------- */
-
-export function preloadAssets(onProgress: (p: number) => void): Promise<void> {
-  let done = 0;
-  const tick = () => onProgress(done / ALL_URLS.length);
-  return new Promise((resolve) => {
-    if (ALL_URLS.length === 0) return resolve();
-    ALL_URLS.forEach((url) => {
-      const img = new Image();
-      img.decoding = "async";
-      const finish = () => {
-        done++;
-        tick();
-        if (done >= ALL_URLS.length) resolve();
-      };
-      img.onload = finish;
-      img.onerror = finish; // a failed plate never blocks the film
-      img.src = url;
-    });
-  });
+export function detectQuality(): Quality {
+  if (typeof window === "undefined") return "high";
+  const mobile = window.matchMedia?.("(pointer: coarse)").matches || window.innerWidth < 820;
+  const cores = navigator.hardwareConcurrency ?? 8;
+  if (mobile) return cores <= 4 ? "low" : "medium";
+  return cores <= 4 ? "medium" : "high";
 }
 
-/* ---------- typographic wall signage (CanvasTexture, no font assets) ---------- */
+export function prefersReducedMotion(): boolean {
+  return typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+}
 
+/* ---------- preload (fonts + a warm frame for WebGL) ---------- */
+export function preloadAssets(onProgress: (p: number) => void): Promise<void> {
+  const steps: (() => Promise<unknown>)[] = [
+    () => Promise.race([
+      Promise.all([
+        document.fonts.load('400 32px "Space Grotesk"'),
+        document.fonts.load('600 32px "Space Grotesk"'),
+        document.fonts.load('400 16px "IBM Plex Mono"'),
+        document.fonts.load('400 16px "IBM Plex Sans"'),
+      ]),
+      new Promise((r) => window.setTimeout(r, 2200)),
+    ]),
+    () => new Promise((r) => window.setTimeout(r, 260)),
+    () => new Promise((r) => window.setTimeout(r, 260)),
+  ];
+  let done = 0;
+  const run = async (): Promise<void> => {
+    for (const s of steps) {
+      await s();
+      done++;
+      onProgress(done / steps.length);
+    }
+  };
+  return run();
+}
+
+/* ---------- canvas signage texture (technical, phosphor on dark) ---------- */
 export function createTextTexture(
   lines: string[],
-  opts: { sub?: string } = {}
+  opts: { sub?: string; w?: number; h?: number; align?: "left" | "center"; accent?: string } = {},
 ): THREE.CanvasTexture {
-  const w = 1024;
-  const h = 320;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d")!;
-  ctx.clearRect(0, 0, w, h);
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
+  const W = opts.w ?? 1024;
+  const H = opts.h ?? 320;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d")!;
+  g.clearRect(0, 0, W, H);
 
-  const hasSub = Boolean(opts.sub);
-  const lineH = hasSub ? 118 : 132;
-  const total = lines.length * lineH + (hasSub ? 56 : 0);
-  let y = (h - total) / 2 + lineH / 2;
+  const accent = opts.accent ?? "#e8a33d";
+  const left = opts.align === "left" ? 8 : W / 2;
+  g.textAlign = opts.align === "left" ? "left" : "center";
 
-  ctx.fillStyle = "#ece3d2";
-  ctx.font = `300 ${hasSub ? 104 : 122}px "Cormorant Garamond", Georgia, serif`;
-  try { (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "10px"; } catch { /* older engines */ }
-  lines.forEach((line) => {
-    ctx.fillText(line, w / 2, y);
-    y += lineH;
+  // kicker rule
+  g.fillStyle = accent;
+  g.fillRect(opts.align === "left" ? 8 : W / 2 - 46, 34, 92, 3);
+
+  g.fillStyle = "#e8edf2";
+  g.font = `600 ${Math.round(H * 0.30)}px "Space Grotesk", sans-serif`;
+  lines.forEach((l, i) => {
+    g.fillText(l.toUpperCase(), left, 120 + i * H * 0.3);
   });
 
   if (opts.sub) {
-    ctx.fillStyle = "#b3874a";
-    ctx.font = `400 24px "Archivo", "Helvetica Neue", sans-serif`;
-    try { (ctx as CanvasRenderingContext2D & { letterSpacing: string }).letterSpacing = "12px"; } catch { /* older engines */ }
-    ctx.fillText(opts.sub.toUpperCase(), w / 2, y + 26);
+    g.fillStyle = "#9aa4b2";
+    g.font = `400 ${Math.round(H * 0.085)}px "IBM Plex Mono", monospace`;
+    g.fillText(opts.sub, left, H - 42);
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
+  const tex = new THREE.CanvasTexture(c);
   tex.anisotropy = 4;
-  tex.needsUpdate = true;
+  tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+/* ---------- live canvas panel: redraws from a draw fn at hz ---------- */
+export function makeCanvas(w: number, h: number) {
+  const c = document.createElement("canvas");
+  c.width = w; c.height = h;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return { canvas: c, ctx: c.getContext("2d")!, tex };
 }
