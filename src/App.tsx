@@ -115,6 +115,32 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  /* wheel: scrolling walks the enfilade — one room per gesture, debounced */
+  useEffect(() => {
+    let acc = 0;
+    let locked = false;
+    let resetTimer = 0;
+    const onWheel = (e: WheelEvent) => {
+      const s = useExperience.getState();
+      if (s.phase !== "explore" || s.overlay || s.menuOpen || s.focusId) return;
+      if (locked) return;
+      acc += e.deltaY;
+      window.clearTimeout(resetTimer);
+      resetTimer = window.setTimeout(() => { acc = 0; }, 420);
+      if (Math.abs(acc) > 140) {
+        locked = true;
+        acc = 0;
+        s.goRoom(s.currentRoom + (e.deltaY > 0 ? 1 : -1));
+        window.setTimeout(() => { locked = false; }, s.reducedMotion ? 500 : 2100);
+      }
+    };
+    window.addEventListener("wheel", onWheel, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.clearTimeout(resetTimer);
+    };
+  }, []);
+
   /* touch: horizontal swipe walks the enfilade */
   useEffect(() => {
     let startX = 0;

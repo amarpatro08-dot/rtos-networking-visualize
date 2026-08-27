@@ -1,110 +1,117 @@
-/* ---------------------------------------------------------------
- * Synthesised ambience — no audio files, fully generated.
- * A low warm drone (three detuned oscillators through a soft
- * low-pass) plus filtered "air" noise with a slow swell LFO.
- * OFF by default; the AudioContext is created only inside the
- * user's toggle gesture.
- * ------------------------------------------------------------- */
+/* ------------------------------------------------------------------ */
+/*  Synthesized ambience — zero audio assets. OFF by default.          */
+/*  Room tone: filtered brown noise · slow drone · transition swell.   */
+/* ------------------------------------------------------------------ */
 
 class Ambience {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private sources: AudioScheduledSourceNode[] = [];
-  private running = false;
+  private started = false;
 
   private ensure() {
     if (this.ctx) return;
-    const Ctor = window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!Ctor) return;
-    this.ctx = new Ctor();
+    const Ctx =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    this.ctx = new Ctx();
     this.master = this.ctx.createGain();
     this.master.gain.value = 0;
     this.master.connect(this.ctx.destination);
-  }
 
-  start() {
-    this.ensure();
-    if (!this.ctx || !this.master || this.running) return;
-    if (this.ctx.state === "suspended") void this.ctx.resume();
-    const ctx = this.ctx;
-    const lp = ctx.createBiquadFilter();
+    // brown noise → lowpass → room tone
+    const len = this.ctx.sampleRate * 3;
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = last * 3.2;
+    }
+    const src = this.ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    const lp = this.ctx.createBiquadFilter();
     lp.type = "lowpass";
     lp.frequency.value = 340;
-    lp.Q.value = 0.4;
-    lp.connect(this.master);
+    const noiseGain = this.ctx.createGain();
+    noiseGain.gain.value = 0.05;
+    src.connect(lp).connect(noiseGain).connect(this.master);
+    src.start();
 
-    const droneGain = ctx.createGain();
-    droneGain.gain.value = 0.055;
-    droneGain.connect(lp);
-
-    const specs: [OscillatorType, number, number][] = [
-      ["sine", 55, 1],
-      ["triangle", 110.4, 0.4],
-      ["sine", 164.9, 0.18],
-    ];
-    specs.forEach(([type, freq, g]) => {
-      const osc = ctx.createOscillator();
-      osc.type = type;
-      osc.frequency.value = freq;
-      const og = ctx.createGain();
-      og.gain.value = g;
-      osc.connect(og).connect(droneGain);
-      osc.start();
-      this.sources.push(osc);
-    });
-
-    // slow breath on the drone
-    const lfo = ctx.createOscillator();
-    lfo.frequency.value = 0.06;
-    const lfoAmt = ctx.createGain();
-    lfoAmt.gain.value = 0.02;
-    lfo.connect(lfoAmt).connect(droneGain.gain);
+    // two detuned sines → slow-breathing drone
+    const droneGain = this.ctx.createGain();
+    droneGain.gain.value = 0.016;
+    const o1 = this.ctx.createOscillator();
+    o1.type = "sine";
+    o1.frequency.value = 55;
+    const o2 = this.ctx.createOscillator();
+    o2.type = "sine";
+    o2.frequency.value = 110.4;
+    const lfo = this.ctx.createOscillator();
+    lfo.frequency.value = 0.07;
+    const lfoAmp = this.ctx.createGain();
+    lfoAmp.gain.value = 0.008;
+    lfo.connect(lfoAmp).connect(droneGain.gain);
+    o1.connect(droneGain);
+    o2.connect(droneGain);
+    droneGain.connect(this.master);
+    o1.start();
+    o2.start();
     lfo.start();
-    this.sources.push(lfo);
-
-    // filtered air
-    const len = ctx.sampleRate * 2;
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * 0.4;
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-    noise.loop = true;
-    const bp = ctx.createBiquadFilter();
-    bp.type = "bandpass";
-    bp.frequency.value = 620;
-    bp.Q.value = 0.5;
-    const ng = ctx.createGain();
-    ng.gain.value = 0.016;
-    noise.connect(bp).connect(ng).connect(this.master);
-    noise.start();
-    this.sources.push(noise);
-
-    this.master.gain.cancelScheduledValues(ctx.currentTime);
-    this.master.gain.linearRampToValueAtTime(1, ctx.currentTime + 2.4);
-    this.running = true;
   }
 
+  /** Begin the room tone (user gesture required first). */
+  start() {
+    this.ensure();
+    this.started = true;
+    this.ctx?.resume();
+    if (this.master && this.ctx) {
+      this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.master.gain.linearRampToValueAtTime(1, this.ctx.currentTime + 1.8);
+    }
+  }
+
+  /** Fade the house to silence. */
   stop() {
-    if (!this.ctx || !this.master || !this.running) return;
-    const t = this.ctx.currentTime;
-    this.master.gain.cancelScheduledValues(t);
-    this.master.gain.linearRampToValueAtTime(0, t + 0.8);
-    const srcs = this.sources;
-    this.sources = [];
-    this.running = false;
-    window.setTimeout(() => srcs.forEach((s) => { try { s.stop(); } catch { /* already stopped */ } }), 1000);
+    if (!this.ctx || !this.master) return;
+    this.started = false;
+    this.master.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.master.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.9);
   }
 
-  /** Short swell used on room transitions when audio is on. */
+  /** Warm two-note swell — played when crossing between rooms. */
   swell() {
-    if (!this.ctx || !this.master || !this.running) return;
+    if (!this.started || !this.ctx || !this.master) return;
     const t = this.ctx.currentTime;
-    this.master.gain.cancelScheduledValues(t);
-    this.master.gain.setValueAtTime(this.master.gain.value, t);
-    this.master.gain.linearRampToValueAtTime(1.35, t + 0.35);
-    this.master.gain.linearRampToValueAtTime(1, t + 1.6);
+    [392, 587.33].forEach((f, i) => {
+      const o = this.ctx!.createOscillator();
+      const g = this.ctx!.createGain();
+      o.type = "sine";
+      o.frequency.value = f;
+      g.gain.setValueAtTime(0, t + i * 0.09);
+      g.gain.linearRampToValueAtTime(0.04, t + i * 0.09 + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + i * 0.09 + 1.1);
+      o.connect(g).connect(this.master!);
+      o.start(t + i * 0.09);
+      o.stop(t + i * 0.09 + 1.2);
+    });
+  }
+
+  /** Small brass tick — an object acknowledging the cursor. */
+  tick() {
+    if (!this.started || !this.ctx || !this.master) return;
+    const t = this.ctx.currentTime;
+    const o = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    o.type = "triangle";
+    o.frequency.setValueAtTime(1180, t);
+    o.frequency.exponentialRampToValueAtTime(720, t + 0.07);
+    g.gain.setValueAtTime(0.045, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.12);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + 0.14);
   }
 }
 

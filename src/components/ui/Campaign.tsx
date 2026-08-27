@@ -51,7 +51,7 @@ export function Campaign() {
       aria-modal="true"
       aria-label="The campaign"
     >
-      <div ref={container} className="h-full overflow-y-auto">
+      <div ref={container} className="editorial-scroll h-full overflow-y-auto">
         <div className="mx-auto max-w-5xl px-6 pb-28 pt-24 sm:px-10">
           <header className="flex items-start justify-between">
             <div>

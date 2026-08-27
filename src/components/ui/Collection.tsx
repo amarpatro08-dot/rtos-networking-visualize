@@ -71,7 +71,7 @@ export function Collection() {
       <div
         ref={scroller}
         onScroll={onScroll}
-        className="mt-8 flex flex-1 snap-x snap-mandatory items-center gap-6 overflow-x-auto overflow-y-hidden px-6 pb-10 sm:gap-12 sm:px-16"
+        className="no-scrollbar mt-8 flex flex-1 snap-x snap-mandatory items-center gap-6 overflow-x-auto overflow-y-hidden px-6 pb-10 sm:gap-12 sm:px-16"
       >
         {PRODUCTS.map((p, i) => (
           <motion.article
